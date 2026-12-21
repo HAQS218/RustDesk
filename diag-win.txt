@@ -1,0 +1,11 @@
+flutterBat=
+root=
+exists stable path: False
+--- flutter precache ---
+exit=
+
+--- curl download ---
+
+curl exit=0
+hash=EC8CABF36EE4FF24C8D98DE25B00E70781EB03876265AEE84D0FE554A110036E
+size=63301215
