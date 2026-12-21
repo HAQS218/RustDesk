@@ -162,7 +162,7 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          persist-credentials: false
+          persist-credentials: true
           submodules: recursive
           ref: main
 
@@ -186,13 +186,45 @@ jobs:
           architecture: x64
 
       - name: Replace engine with rustdesk custom flutter engine
+        id: engine
+        continue-on-error: true
+        shell: pwsh
         run: |
-          flutter doctor -v
+          $ErrorActionPreference = 'Stop'
+          $flutterBat = (Get-Command flutter.bat).Source
+          $flutterRoot = Split-Path (Split-Path $flutterBat -Parent) -Parent
+          Write-Host "flutterBat=$flutterBat"
+          Write-Host "flutterRoot=$flutterRoot"
+          $engineDir = Join-Path $flutterRoot 'bin\cache\artifacts\engine\windows-x64-release'
+          Write-Host "engineDir=$engineDir"
           flutter precache --windows
-          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
-          if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
+          if ($LASTEXITCODE -ne 0) { throw "flutter precache failed: $LASTEXITCODE" }
+          curl.exe -L --retry 3 -s -S -o windows-x64-release.zip https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip
+          if ($LASTEXITCODE -ne 0) { throw "download failed: $LASTEXITCODE" }
+          $h = (Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash.ToLower()
+          Write-Host "zip sha256=$h"
+          if ($h -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
+          Remove-Item -Recurse -Force windows-x64-release -ErrorAction SilentlyContinue
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-          mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+          New-Item -ItemType Directory -Force -Path $engineDir | Out-Null
+          Copy-Item -Force -Path windows-x64-release\* -Destination $engineDir
+          Get-ChildItem $engineDir | Select-Object -First 8 Name,Length
+
+      - name: Report engine diagnostics on failure
+        if: steps.engine.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $lines = @()
+          $lines += "flutter: $((Get-Command flutter.bat -ErrorAction SilentlyContinue).Source)"
+          $lines += "FLUTTER_ROOT=$env:FLUTTER_ROOT"
+          $lines += "cache root listing:"
+          $lines += (Get-ChildItem C:\hostedtoolcache\windows\flutter -Depth 2 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+          $lines += (Get-ChildItem 'C:\hostedtoolcache\windows\flutter\stable-3.24.5-x64\bin\cache\artifacts\engine' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          $lines -join "`n" | Set-Content diag-windows.txt
+          git add diag-windows.txt
+          git commit -m diag
+          git push origin HEAD:refs/heads/diag2 --force
+          exit 1
 
       - name: Patch flutter
         shell: bash
