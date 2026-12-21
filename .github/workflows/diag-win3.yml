@@ -1,0 +1,39 @@
+name: diag-win3
+
+on:
+  push:
+    paths:
+      - '.github/workflows/diag-win3.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install flutter
+        id: flutter
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
+        with:
+          channel: "stable"
+          flutter-version: "3.24.5"
+          architecture: x64
+      - name: Diag
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $out = @()
+          $root = 'C:\hostedtoolcache\windows\flutter'
+          $out += "top: $((Get-ChildItem $root -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', ')"
+          $out += "root3: $((Get-ChildItem $root -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 60 -ExpandProperty FullName) -join "`n")"
+          $out += "test flutter.bat: $(Test-Path "$root\stable-3.24.5-x64\bin\flutter.bat")"
+          $out += "test flutter dir: $(Test-Path "$root\stable-3.24.5-x64\flutter\bin\flutter.bat")"
+          $out += "cmd where: $((& cmd /c 'where flutter' 2>&1 | Out-String))"
+          $out += "pwsh test-path: $(Test-Path 'C:\hostedtoolcache\windows\flutter\stable-3.24.5-x64/bin/flutter.bat')"
+          $out += "list bin: $((Get-ChildItem 'C:\hostedtoolcache\windows\flutter\stable-3.24.5-x64\bin' -ErrorAction SilentlyContinue | Select-Object -First 30 -ExpandProperty Name) -join ', ')"
+          $out -join "`n" | Set-Content diag-win3.txt
+          git add diag-win3.txt
+          git -c user.name=diag -c user.email=diag@users.noreply.github.com commit -m diag
+          git push origin HEAD:refs/heads/diag-win3 --force
