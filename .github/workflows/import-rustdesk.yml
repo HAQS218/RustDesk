@@ -1,0 +1,26 @@
+name: Import RustDesk source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-rustdesk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Mirror upstream RustDesk 1.5.5
+        run: |
+          git config user.name "rustdesk-import"
+          git config user.email "rustdesk-import@users.noreply.github.com"
+          git remote add upstream https://github.com/rustdesk/rustdesk.git
+          git fetch --no-tags upstream refs/tags/1.5.5:refs/tags/1.5.5
+          git push origin refs/tags/1.5.5:refs/tags/1.5.5
+          git push --force origin refs/tags/1.5.5:refs/heads/main
