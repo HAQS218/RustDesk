@@ -15,12 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
       - name: Mirror upstream RustDesk 1.5.5
         run: |
+          git config --global http.version HTTP/1.1
+          git config --global http.postBuffer 524288000
           git config user.name "rustdesk-import"
           git config user.email "rustdesk-import@users.noreply.github.com"
           git remote add upstream https://github.com/rustdesk/rustdesk.git
           git fetch --no-tags upstream refs/tags/1.5.5:refs/tags/1.5.5
+          echo fetched
           git push origin refs/tags/1.5.5:refs/tags/1.5.5
+          echo tag-pushed
           git push --force origin refs/tags/1.5.5:refs/heads/main
+          echo main-pushed
