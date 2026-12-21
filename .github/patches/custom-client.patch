@@ -1,0 +1,85 @@
+diff --git a/src/core_main.rs b/src/core_main.rs
+index b919b52..c0bf26e 100644
+--- a/src/core_main.rs
++++ b/src/core_main.rs
+@@ -23,6 +23,72 @@ macro_rules! my_println{
+     };
+ }
+ 
++/// Apply built-in client defaults:
++/// fixed server/key, preset permanent password 123456,
++/// allow remote configuration modification, hide connection management window,
++/// and disable update checks.
++fn apply_custom_client_defaults() {
++    // Preset (fixed) permanent password: 123456
++    {
++        let mut hard_settings = config::HARD_SETTINGS.write().unwrap();
++        hard_settings.insert(
++            "password".to_owned(),
++            "00x8yr8KsJGI24hSsEKzz+JNL4lUNLRr0Fv2Y/4NNEX/4=".to_owned(),
++        );
++        hard_settings.insert(
++            "salt".to_owned(),
++            "b7Qm2LpX9vR4tK8sN3wZ1cF6yH0jD5eA".to_owned(),
++        );
++    }
++    {
++        let mut settings = config::OVERWRITE_SETTINGS.write().unwrap();
++        // Custom server (relay / API server stay at their defaults, derived from this host)
++        settings.insert(
++            keys::OPTION_CUSTOM_RENDEZVOUS_SERVER.to_owned(),
++            "www.ljh218.com".to_owned(),
++        );
++        // Public key of the custom server
++        settings.insert(
++            keys::OPTION_KEY.to_owned(),
++            "Sbl3ldkKjRIYK2mXTBJVmh+ISfWRuKZRx22x4B1Sf+Q=".to_owned(),
++        );
++        // Allow remote configuration modification
++        settings.insert(
++            keys::OPTION_ALLOW_REMOTE_CONFIG_MODIFICATION.to_owned(),
++            "Y".to_owned(),
++        );
++        // Only password access with permanent password, and allow hiding the
++        // connection management window (hide_cm() requires all three options).
++        settings.insert(keys::OPTION_APPROVE_MODE.to_owned(), "password".to_owned());
++        settings.insert(
++            keys::OPTION_VERIFICATION_METHOD.to_owned(),
++            "use-permanent-password".to_owned(),
++        );
++        settings.insert("allow-hide-cm".to_owned(), "Y".to_owned());
++        // Disable auto update
++        settings.insert(
++            keys::OPTION_ALLOW_AUTO_UPDATE.to_owned(),
++            "N".to_owned(),
++        );
++    }
++    // Disable "Check for software update on startup"
++    {
++        let mut local_settings = config::OVERWRITE_LOCAL_SETTINGS.write().unwrap();
++        local_settings.insert(
++            keys::OPTION_ENABLE_CHECK_UPDATE.to_owned(),
++            "N".to_owned(),
++        );
++    }
++    // Allow changing ID
++    {
++        let mut builtin_settings = config::BUILTIN_SETTINGS.write().unwrap();
++        builtin_settings.insert(
++            keys::OPTION_DISABLE_CHANGE_ID.to_owned(),
++            "N".to_owned(),
++        );
++    }
++}
++
+ pub enum CoreMainAction {
+     StartUi(Vec<String>),
+     ExitFailure(hbb_common::anyhow::Error),
+@@ -58,6 +124,7 @@ pub fn core_main() -> Option<CoreMainAction> {
+     }
+     #[cfg(not(all(target_os = "linux", feature = "drm")))]
+     crate::load_custom_client();
++    apply_custom_client_defaults();
+     #[cfg(windows)]
+     if !crate::platform::windows::bootstrap() {
+         // return None to terminate the process
