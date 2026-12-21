@@ -1,0 +1,19 @@
++ git config --global http.version HTTP/1.1
++ git config --global http.postBuffer 524288000
++ git config user.name rustdesk-import
++ git config user.email rustdesk-import@users.noreply.github.com
++ echo TOKEN_PERMS_CHECK
+TOKEN_PERMS_CHECK
++ git remote -v
+origin	https://github.com/HAQS218/RustDesk (fetch)
+origin	https://github.com/HAQS218/RustDesk (push)
++ git remote add upstream https://github.com/rustdesk/rustdesk.git
++ git fetch --no-tags upstream refs/tags/1.5.5:refs/tags/1.5.5
+From https://github.com/rustdesk/rustdesk
+ * [new tag]             1.5.5      -> 1.5.5
++ echo fetched
+fetched
++ git push origin refs/tags/1.5.5:refs/tags/1.5.5
+To https://github.com/HAQS218/RustDesk
+ ! [remote rejected]     1.5.5 -> 1.5.5 (refusing to allow a GitHub App to create or update workflow `.github/workflows/bridge.yml` without `workflows` permission)
+error: failed to push some refs to 'https://github.com/HAQS218/RustDesk'
