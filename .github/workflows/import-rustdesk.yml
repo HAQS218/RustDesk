@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   import:
@@ -18,10 +19,14 @@ jobs:
           fetch-depth: 0
       - name: Mirror upstream RustDesk 1.5.5
         run: |
+          exec > >(tee /tmp/import.log) 2>&1
+          set -x
           git config --global http.version HTTP/1.1
           git config --global http.postBuffer 524288000
           git config user.name "rustdesk-import"
           git config user.email "rustdesk-import@users.noreply.github.com"
+          echo "TOKEN_PERMS_CHECK"
+          git remote -v
           git remote add upstream https://github.com/rustdesk/rustdesk.git
           git fetch --no-tags upstream refs/tags/1.5.5:refs/tags/1.5.5
           echo fetched
@@ -29,3 +34,10 @@ jobs:
           echo tag-pushed
           git push --force origin refs/tags/1.5.5:refs/heads/main
           echo main-pushed
+      - name: Publish log on failure
+        if: failure()
+        run: |
+          cp /tmp/import.log import-log.txt || true
+          git add import-log.txt || true
+          git commit -m "import log" || true
+          git push origin HEAD:refs/heads/import-log --force || true
