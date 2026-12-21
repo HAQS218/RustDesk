@@ -162,7 +162,7 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          persist-credentials: true
+          persist-credentials: false
           submodules: recursive
           ref: main
 
@@ -177,27 +177,29 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
-      - name: Install flutter
-        id: flutter
-        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225  # v2.12.0
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          architecture: x64
-
-      - name: Replace engine with rustdesk custom flutter engine
-        id: engine
-        continue-on-error: true
+      - name: Install Flutter 3.24.5 (manual)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $flutterBat = (Get-Command flutter.bat).Source
-          $flutterRoot = Split-Path (Split-Path $flutterBat -Parent) -Parent
-          Write-Host "flutterBat=$flutterBat"
-          Write-Host "flutterRoot=$flutterRoot"
+          $zip = "$env:RUNNER_TEMP\flutter_windows_3.24.5-stable.zip"
+          curl.exe -L --retry 3 -s -S -o $zip https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.24.5-stable.zip
+          if ($LASTEXITCODE -ne 0) { throw "flutter download failed" }
+          Write-Host "downloaded $((Get-Item $zip).Length) bytes"
+          Expand-Archive -Path $zip -DestinationPath C:\ -Force
+          if (-not (Test-Path C:\flutter\bin\flutter.bat)) { throw 'flutter not extracted' }
+          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "FLUTTER_ROOT=C:\flutter" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & C:\flutter\bin\flutter.bat --version
+          if ($LASTEXITCODE -ne 0) { throw 'flutter --version failed' }
+
+      - name: Replace engine with rustdesk custom flutter engine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $flutterRoot = 'C:\flutter'
           $engineDir = Join-Path $flutterRoot 'bin\cache\artifacts\engine\windows-x64-release'
           Write-Host "engineDir=$engineDir"
-          flutter precache --windows
+          & "$flutterRoot\bin\flutter.bat" precache --windows
           if ($LASTEXITCODE -ne 0) { throw "flutter precache failed: $LASTEXITCODE" }
           curl.exe -L --retry 3 -s -S -o windows-x64-release.zip https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip
           if ($LASTEXITCODE -ne 0) { throw "download failed: $LASTEXITCODE" }
@@ -210,27 +212,11 @@ jobs:
           Copy-Item -Force -Path windows-x64-release\* -Destination $engineDir
           Get-ChildItem $engineDir | Select-Object -First 8 Name,Length
 
-      - name: Report engine diagnostics on failure
-        if: steps.engine.outcome == 'failure'
-        shell: pwsh
-        run: |
-          $lines = @()
-          $lines += "flutter: $((Get-Command flutter.bat -ErrorAction SilentlyContinue).Source)"
-          $lines += "FLUTTER_ROOT=$env:FLUTTER_ROOT"
-          $lines += "cache root listing:"
-          $lines += (Get-ChildItem C:\hostedtoolcache\windows\flutter -Depth 2 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
-          $lines += (Get-ChildItem 'C:\hostedtoolcache\windows\flutter\stable-3.24.5-x64\bin\cache\artifacts\engine' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-          $lines -join "`n" | Set-Content diag-windows.txt
-          git add diag-windows.txt
-          git commit -m diag
-          git push origin HEAD:refs/heads/diag2 --force
-          exit 1
-
       - name: Patch flutter
         shell: bash
         run: |
-          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
-          cd $(dirname $(dirname $(which flutter)))
+          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff C:/flutter
+          cd C:/flutter
           git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
 
       - name: Get Flutter packages (lockfile enforced)
